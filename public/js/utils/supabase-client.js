@@ -1,6 +1,6 @@
 // Supabase Client Configuration
-const SUPABASE_URL = 'https://bxiqixdxredykguzxmgs.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJ4aXFpeGR4cmVkeWtndXp4bWdzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjA1MDU1NDEsImV4cCI6MjA3NjA4MTU0MX0.nKn09lslFUDa767wu7DzTbdZzCV-jkV16hLTZiw9ugE';
+const SUPABASE_URL = 'https://mumrslkcdzlilzzpjulg.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im11bXJzbGtjZHpsaWx6enBqdWxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI1MTgzMDgsImV4cCI6MjA3ODA5NDMwOH0.UkpxgMkO9uVZc1cK89G4PjD7yrBcYsjJBboU04oetTw';
 
 // Initialize Supabase client
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -39,10 +39,13 @@ function isAuthenticated() {
 
 // Sign up
 async function signUp(email, password, fullName) {
+  const redirectUrl = `${window.location.origin}/`;
+  
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
+      emailRedirectTo: redirectUrl,
       data: {
         full_name: fullName
       }
@@ -50,15 +53,6 @@ async function signUp(email, password, fullName) {
   });
   
   if (error) throw error;
-  
-  // Create profile
-  if (data.user) {
-    await supabase.from('profiles').insert({
-      user_id: data.user.id,
-      full_name: fullName
-    });
-  }
-  
   return data;
 }
 
