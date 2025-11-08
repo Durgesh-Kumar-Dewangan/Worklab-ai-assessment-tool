@@ -1,17 +1,15 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { 
-  User, Mail, MapPin, Award, TrendingUp, Code, 
-  FileText, Target, Sparkles, Calendar, Trophy, Loader2 
+  User, BookOpen, GraduationCap, Clock, ArrowLeft,
+  Calendar, Users, ChevronRight, Loader2, Home, FileText,
+  Award, Settings, LogOut, Bell, FileCheck
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { format } from "date-fns";
 import { useNavigate } from "react-router-dom";
 
 interface ProfileData {
@@ -36,15 +34,6 @@ interface ExamSession {
   score: number | null;
   hosted_exam_id: string;
   submitted_at: string | null;
-  hosted_exams?: {
-    title: string;
-  };
-}
-
-interface Suggestion {
-  title: string;
-  description: string;
-  priority: "low" | "medium" | "high";
 }
 
 export default function Profile() {
@@ -52,9 +41,8 @@ export default function Profile() {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [labWorks, setLabWorks] = useState<LabWork[]>([]);
   const [examSessions, setExamSessions] = useState<ExamSession[]>([]);
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
+  const [activeMenu, setActiveMenu] = useState("Dashboard");
 
   useEffect(() => {
     loadProfileData();
@@ -92,63 +80,17 @@ export default function Profile() {
       // Load exam sessions
       const { data: sessionsData, error: sessionsError } = await supabase
         .from("student_exam_sessions")
-        .select(`
-          id,
-          score,
-          submitted_at,
-          hosted_exam_id,
-          hosted_exams (title)
-        `)
+        .select("id, score, submitted_at, hosted_exam_id")
         .eq("student_user_id", user.id)
         .order("submitted_at", { ascending: false });
 
       if (sessionsError) throw sessionsError;
       setExamSessions(sessionsData || []);
-
-      // Generate AI suggestions
-      await generateSuggestions(labWorksData || [], sessionsData || []);
     } catch (error: any) {
       console.error("Error loading profile data:", error);
       toast.error("Failed to load profile data");
     } finally {
       setIsLoading(false);
-    }
-  };
-
-  const generateSuggestions = async (works: LabWork[], sessions: ExamSession[]) => {
-    setIsLoadingSuggestions(true);
-    try {
-      const completedSessions = sessions.filter(s => s.score !== null);
-      const averageScore = completedSessions.length > 0
-        ? completedSessions.reduce((acc, s) => acc + (s.score || 0), 0) / completedSessions.length
-        : 0;
-
-      const recentActivity = works.length > 0 || sessions.length > 0
-        ? "Active learner"
-        : "Getting started";
-
-      const { data, error } = await supabase.functions.invoke("profile-suggestions", {
-        body: {
-          userData: {
-            averageScore: averageScore.toFixed(1),
-            totalExams: completedSessions.length,
-            labWorksCount: works.length,
-            recentActivity,
-          },
-        },
-      });
-
-      if (error) throw error;
-      setSuggestions(data.suggestions || []);
-    } catch (error: any) {
-      console.error("Error generating suggestions:", error);
-      if (error.message?.includes("429")) {
-        toast.error("Rate limit exceeded. Please try again later.");
-      } else if (error.message?.includes("402")) {
-        toast.error("AI suggestions unavailable. Please contact support.");
-      }
-    } finally {
-      setIsLoadingSuggestions(false);
     }
   };
 
@@ -168,14 +110,20 @@ export default function Profile() {
     };
   };
 
-  const getPriorityColor = (priority: string) => {
-    switch (priority) {
-      case "high": return "bg-destructive";
-      case "medium": return "bg-accent";
-      case "low": return "bg-secondary";
-      default: return "bg-muted";
-    }
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate("/auth");
   };
+
+  const menuItems = [
+    { icon: Home, label: "Dashboard", active: true },
+    { icon: BookOpen, label: "Kursus" },
+    { icon: FileText, label: "Tugas" },
+    { icon: Calendar, label: "Jadwal" },
+    { icon: Award, label: "Sertifikat" },
+    { icon: Users, label: "Pengajar" },
+    { icon: Settings, label: "Pengaturan" },
+  ];
 
   if (isLoading) {
     return (
@@ -200,229 +148,346 @@ export default function Profile() {
   }
 
   const stats = calculateStats();
+  const studyProgress = Math.round((stats.totalExams / (stats.totalExams + 5)) * 100);
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-7xl">
-      {/* Header */}
-      <div className="mb-8 relative">
-        <div className="absolute inset-0 bg-gradient-hero opacity-10 blur-3xl -z-10" />
-        <Card className="border-primary/20 shadow-glow">
-          <CardContent className="pt-6">
-            <div className="flex flex-col md:flex-row gap-6 items-start">
-              <Avatar className="h-24 w-24 border-4 border-primary/20">
-                <AvatarImage src={profile.avatar_url || undefined} />
-                <AvatarFallback className="bg-gradient-primary text-primary-foreground text-2xl">
-                  {profile.full_name?.charAt(0) || "U"}
+    <div className="min-h-screen bg-gradient-to-br from-orange-100 via-orange-50 to-pink-50">
+      {/* Back Button */}
+      <div className="p-4">
+        <Button 
+          variant="ghost" 
+          onClick={() => navigate("/")}
+          className="gap-2"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          Back to Dashboard
+        </Button>
+      </div>
+
+      <div className="flex gap-6 p-6 max-w-[1400px] mx-auto">
+        {/* Left Sidebar */}
+        <div className="w-64 shrink-0">
+          <Card className="bg-gradient-to-br from-slate-800 to-slate-900 text-white border-0 overflow-hidden">
+            <CardContent className="p-6">
+              {/* Logo */}
+              <div className="text-center mb-8">
+                <div className="text-sm font-medium mb-1">ILS INDONESIA</div>
+                <div className="text-xs opacity-70">LEARNING SYSTEM</div>
+              </div>
+
+              {/* Profile */}
+              <div className="text-center mb-8">
+                <Avatar className="h-20 w-20 mx-auto mb-3 border-4 border-white/20">
+                  <AvatarImage src={profile?.avatar_url || undefined} />
+                  <AvatarFallback className="bg-orange-500 text-white text-xl">
+                    {profile?.full_name?.charAt(0) || "U"}
+                  </AvatarFallback>
+                </Avatar>
+                <h3 className="font-semibold mb-1">{profile?.full_name || "User"}</h3>
+                <p className="text-xs opacity-70 mb-1">Mahasiswa Informatika</p>
+                <p className="text-xs opacity-70">{profile?.institute_enrollment || "No enrollment"}</p>
+              </div>
+
+              {/* Menu Items */}
+              <div className="space-y-1 mb-8">
+                <div className="text-xs opacity-70 mb-2 px-3">MENU UTAMA</div>
+                {menuItems.map((item) => (
+                  <button
+                    key={item.label}
+                    onClick={() => setActiveMenu(item.label)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
+                      activeMenu === item.label
+                        ? "bg-white/10 text-white"
+                        : "text-white/70 hover:bg-white/5"
+                    }`}
+                  >
+                    <item.icon className="h-4 w-4" />
+                    <span className="text-sm">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Logout */}
+              <button
+                onClick={handleLogout}
+                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/70 hover:bg-white/5 transition-colors"
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="text-sm">Keluar</span>
+              </button>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Main Content */}
+        <div className="flex-1 space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            {/* Soft Skill */}
+            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium text-slate-700">Soft Skill</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="text-xs text-slate-600">Kemampuan Adaptasi</div>
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-slate-600">Sosial</span>
+                    </div>
+                    <Progress value={75} className="h-2" />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-slate-600">Budaya</span>
+                    </div>
+                    <Progress value={60} className="h-2" />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-slate-600">Teknologi</span>
+                    </div>
+                    <Progress value={85} className="h-2" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Bidang Minat */}
+            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium text-slate-700">Bidang Minat</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-slate-600">Desaign</span>
+                    </div>
+                    <Progress value={70} className="h-2 bg-orange-200" />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-slate-600">Programmer</span>
+                    </div>
+                    <Progress value={90} className="h-2 bg-orange-200" />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-xs mb-1">
+                      <span className="text-slate-600">Analisis</span>
+                    </div>
+                    <Progress value={65} className="h-2 bg-orange-200" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Waktu Belajar */}
+            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium text-slate-700">Waktu Belajar</CardTitle>
+              </CardHeader>
+              <CardContent className="flex items-center justify-between">
+                <div>
+                  <div className="text-xs text-slate-600 mb-1">Progress belajar</div>
+                  <div className="text-2xl font-bold text-orange-600">{studyProgress}%</div>
+                  <div className="text-xs text-slate-500 mt-1">Sangat baik</div>
+                </div>
+                <div className="relative w-20 h-20">
+                  <svg className="w-20 h-20 transform -rotate-90">
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r="32"
+                      stroke="#fed7aa"
+                      strokeWidth="8"
+                      fill="none"
+                    />
+                    <circle
+                      cx="40"
+                      cy="40"
+                      r="32"
+                      stroke="#fb923c"
+                      strokeWidth="8"
+                      fill="none"
+                      strokeDasharray={`${studyProgress * 2} 200`}
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <span className="text-xs font-bold text-orange-600">{studyProgress}%</span>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Sedang Berlangsung */}
+            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium text-slate-700">Sedang Berlangsung</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {labWorks.slice(0, 2).map((work) => (
+                  <div key={work.id} className="flex items-center justify-between p-2 rounded bg-slate-50">
+                    <div className="flex-1">
+                      <div className="text-xs font-medium text-slate-700">{work.title}</div>
+                      <div className="text-xs text-slate-500">{work.language}</div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-slate-400" />
+                  </div>
+                ))}
+                {labWorks.length === 0 && (
+                  <p className="text-xs text-slate-500 text-center py-4">Tidak ada lab work</p>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* Riwayat Pengajar */}
+            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium text-slate-700">Riwayat Pengajar</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <div className="flex items-center justify-between p-2 rounded bg-slate-50">
+                  <div className="flex-1">
+                    <div className="text-xs font-medium text-slate-700">Kursus Matematika</div>
+                    <div className="text-xs text-slate-500">Senin, 09.00 - 11.00 wib</div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                </div>
+                <div className="flex items-center justify-between p-2 rounded bg-slate-50">
+                  <div className="flex-1">
+                    <div className="text-xs font-medium text-slate-700">Pemrograman Web</div>
+                    <div className="text-xs text-slate-500">Rabu, 13.00 - 15.00 wib</div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Branyak Pengajar */}
+            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium text-slate-700">Branyak Pengajar</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-4 gap-3">
+                  {[1, 2, 3, 4].map((i) => (
+                    <div key={i} className="flex flex-col items-center">
+                      <Avatar className="h-12 w-12 mb-1">
+                        <AvatarFallback className="bg-orange-200 text-orange-700 text-xs">
+                          T{i}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="text-xs text-center text-slate-600">Teacher</div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Presensi Calendar */}
+            <Card className="col-span-2 bg-white/80 backdrop-blur border-0 shadow-lg">
+              <CardHeader className="pb-3">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-sm font-medium text-slate-700">Presensi</CardTitle>
+                  <div className="flex gap-4 text-xs">
+                    <div className="flex items-center gap-1">
+                      <div className="w-3 h-3 rounded bg-green-500"></div>
+                      <span className="text-slate-600">Hadir</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <div className="w-3 h-3 rounded bg-orange-500"></div>
+                      <span className="text-slate-600">Izin</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <div className="w-3 h-3 rounded bg-red-500"></div>
+                      <span className="text-slate-600">Alfa</span>
+                    </div>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center text-xs text-slate-500">Calendar view coming soon</div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
+
+        {/* Right Sidebar */}
+        <div className="w-72 shrink-0 space-y-4">
+          {/* Profile Info Card */}
+          <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
+            <CardContent className="p-6 text-center">
+              <Avatar className="h-20 w-20 mx-auto mb-3">
+                <AvatarImage src={profile?.avatar_url || undefined} />
+                <AvatarFallback className="bg-orange-500 text-white text-2xl">
+                  {profile?.full_name?.charAt(0) || "U"}
                 </AvatarFallback>
               </Avatar>
-              <div className="flex-1">
-                <h1 className="text-3xl font-bold gradient-text mb-2">
-                  {profile.full_name || "Anonymous User"}
-                </h1>
-                {profile.bio && (
-                  <p className="text-muted-foreground mb-4">{profile.bio}</p>
-                )}
-                <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
-                  {profile.location && (
-                    <div className="flex items-center gap-1">
-                      <MapPin className="h-4 w-4" />
-                      {profile.location}
-                    </div>
-                  )}
-                  {profile.institute_enrollment && (
-                    <div className="flex items-center gap-1">
-                      <User className="h-4 w-4" />
-                      {profile.institute_enrollment}
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1">
-                    <Calendar className="h-4 w-4" />
-                    Joined {format(new Date(profile.created_at), "MMM yyyy")}
+              <h3 className="font-semibold text-slate-800 mb-1">{profile?.full_name || "User"}</h3>
+              <p className="text-xs text-slate-600 mb-4">{profile?.institute_enrollment}</p>
+              
+              <div className="space-y-2 text-left">
+                <div className="flex items-start gap-2 text-xs">
+                  <Calendar className="h-4 w-4 text-orange-500 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-medium text-slate-700">01 Desember 2024</div>
+                    <div className="text-slate-500">Ujian Akhir Semester</div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 text-xs">
+                  <Clock className="h-4 w-4 text-orange-500 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-medium text-slate-700">Senin, 08.00 - 10.00</div>
+                    <div className="text-slate-500">Kursus Pemrograman</div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2 text-xs">
+                  <FileCheck className="h-4 w-4 text-orange-500 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-medium text-slate-700">2 Assignment for this Day Upcoming</div>
+                    <div className="text-slate-500">Tugas yang belum selesai</div>
                   </div>
                 </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
 
-      {/* Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
-        <Card className="hover:shadow-glow transition-shadow">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <TrendingUp className="h-4 w-4 text-primary" />
-              Average Score
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold gradient-text">{stats.averageScore}%</div>
-            <Progress value={parseFloat(stats.averageScore)} className="mt-2" />
-          </CardContent>
-        </Card>
+          {/* Trending Topics */}
+          <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-medium text-slate-700">Trending Topics</CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-slate-600 space-y-2">
+              <p className="leading-relaxed">
+                Curabitur gravida arcu ac tortor dignissim convallis aenean et tortor...
+              </p>
+              <Button variant="link" className="text-xs p-0 h-auto text-orange-600">
+                Read More
+              </Button>
+            </CardContent>
+          </Card>
 
-        <Card className="hover:shadow-glow transition-shadow">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <FileText className="h-4 w-4 text-secondary" />
-              Exams Taken
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.totalExams}</div>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:shadow-glow transition-shadow">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Code className="h-4 w-4 text-accent" />
-              Lab Works
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.totalLabWorks}</div>
-          </CardContent>
-        </Card>
-
-        <Card className="hover:shadow-glow transition-shadow">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-success" />
-              Total Likes
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.totalLikes}</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* AI Suggestions */}
-      <Card className="mb-8 border-primary/20 shadow-glow">
-        <CardHeader className="bg-gradient-to-r from-primary/5 to-accent/5">
-          <CardTitle className="flex items-center gap-2">
-            <Sparkles className="h-5 w-5 text-primary" />
-            AI-Powered Performance Suggestions
-          </CardTitle>
-          <CardDescription>
-            Personalized recommendations to enhance your learning
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-6">
-          {isLoadingSuggestions ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-6 w-6 animate-spin text-primary" />
-            </div>
-          ) : suggestions.length > 0 ? (
-            <div className="space-y-4">
-              {suggestions.map((suggestion, index) => (
-                <div
-                  key={index}
-                  className="p-4 rounded-lg bg-gradient-to-r from-card to-card/50 border border-primary/10 hover:border-primary/30 transition-all"
-                >
-                  <div className="flex items-start gap-3">
-                    <Badge className={`${getPriorityColor(suggestion.priority)} mt-1`}>
-                      {suggestion.priority}
-                    </Badge>
-                    <div className="flex-1">
-                      <h4 className="font-semibold mb-1">{suggestion.title}</h4>
-                      <p className="text-sm text-muted-foreground">{suggestion.description}</p>
-                    </div>
-                  </div>
+          {/* Vital Murdi Card */}
+          <Card className="bg-gradient-to-br from-slate-800 to-slate-900 text-white border-0 shadow-xl overflow-hidden">
+            <CardContent className="p-6">
+              <div className="flex items-start gap-3 mb-3">
+                <Avatar className="h-12 w-12 border-2 border-white/20">
+                  <AvatarFallback className="bg-orange-500 text-white">VM</AvatarFallback>
+                </Avatar>
+                <div className="flex-1">
+                  <h4 className="font-semibold mb-0.5">Vital Murdi</h4>
+                  <p className="text-xs opacity-70">Pengajar Informatika</p>
                 </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground text-center py-4">
-              No suggestions available yet. Complete more exams and share lab works to get personalized insights!
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Content Tabs */}
-      <Tabs defaultValue="lab-works" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-2 max-w-md">
-          <TabsTrigger value="lab-works">Lab Works</TabsTrigger>
-          <TabsTrigger value="exams">Exam History</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="lab-works">
-          {labWorks.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <Code className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">No lab works shared yet</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {labWorks.map((work) => (
-                <Card key={work.id} className="hover:shadow-glow hover:border-primary/40 transition-all">
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <CardTitle className="text-lg">{work.title}</CardTitle>
-                      <Badge variant="outline" className="bg-gradient-primary text-primary-foreground border-0">
-                        {work.language}
-                      </Badge>
-                    </div>
-                    <CardDescription>
-                      {format(new Date(work.created_at), "MMM dd, yyyy")}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Trophy className="h-4 w-4" />
-                      {work.likes_count} likes
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
-        <TabsContent value="exams">
-          {examSessions.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center">
-                <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground">No exams taken yet</p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="space-y-4">
-              {examSessions.map((session) => (
-                <Card key={session.id} className="hover:shadow-medium transition-shadow">
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <CardTitle className="text-lg">
-                          {session.hosted_exams?.title || "Exam"}
-                        </CardTitle>
-                        <CardDescription>
-                          {session.submitted_at
-                            ? format(new Date(session.submitted_at), "MMM dd, yyyy 'at' HH:mm")
-                            : "In progress"}
-                        </CardDescription>
-                      </div>
-                      {session.score !== null && (
-                        <div className="text-right">
-                          <div className="text-2xl font-bold gradient-text">
-                            {session.score}%
-                          </div>
-                          <Progress value={session.score} className="w-20 mt-1" />
-                        </div>
-                      )}
-                    </div>
-                  </CardHeader>
-                </Card>
-              ))}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+                <Bell className="h-4 w-4 opacity-70" />
+              </div>
+              <p className="text-xs leading-relaxed opacity-90">
+                Selamat datang di dashboard pembelajaran. Tetap semangat dalam belajar dan terus kembangkan skill Anda!
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }
