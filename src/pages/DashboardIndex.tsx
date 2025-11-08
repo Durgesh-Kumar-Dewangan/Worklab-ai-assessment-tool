@@ -5,7 +5,7 @@ import { SyllabusUpload } from "@/components/SyllabusUpload";
 import { ExamInterface } from "@/components/ExamInterface";
 import { ProgressReport } from "@/components/ProgressReport";
 import { ProfileSection } from "@/components/ProfileSection";
-import { ThemeSettings } from "@/components/ThemeSettings";
+import { AppAppearance } from "@/components/AppAppearance";
 import { HostExamDialog } from "@/components/HostExamDialog";
 import { HostedExamsList } from "@/components/HostedExamsList";
 import LabWork from "@/pages/LabWork";
@@ -124,7 +124,7 @@ const DashboardIndex = () => {
       case "profile":
         return "Profile";
       case "settings":
-        return "Settings";
+        return "App Appearance";
       case "exam":
         return "Assessment in Progress";
       case "hosted":
@@ -143,7 +143,7 @@ const DashboardIndex = () => {
       case "profile":
         return "Manage your account";
       case "settings":
-        return "Customize your experience";
+        return "App Appearance";
       case "hosted":
         return "Manage online exams with real-time monitoring";
       case "lab-work":
@@ -262,7 +262,7 @@ const DashboardIndex = () => {
 
       {/* Settings View */}
       {currentView === "settings" && (
-        <ThemeSettings />
+        <AppAppearance />
       )}
 
       {/* Hosted Exams View */}
