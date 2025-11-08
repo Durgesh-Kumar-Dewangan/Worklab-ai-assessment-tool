@@ -14,13 +14,259 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      hosted_exams: {
+        Row: {
+          access_code: string
+          allow_late_submission: boolean | null
+          assessment_data: Json
+          created_at: string
+          description: string | null
+          duration_minutes: number
+          host_user_id: string
+          id: string
+          scheduled_start: string
+          status: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          access_code: string
+          allow_late_submission?: boolean | null
+          assessment_data: Json
+          created_at?: string
+          description?: string | null
+          duration_minutes: number
+          host_user_id: string
+          id?: string
+          scheduled_start: string
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          access_code?: string
+          allow_late_submission?: boolean | null
+          assessment_data?: Json
+          created_at?: string
+          description?: string | null
+          duration_minutes?: number
+          host_user_id?: string
+          id?: string
+          scheduled_start?: string
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      lab_works: {
+        Row: {
+          code: string
+          created_at: string
+          description: string | null
+          id: string
+          language: string
+          likes_count: number
+          output: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          language: string
+          likes_count?: number
+          output?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          language?: string
+          likes_count?: number
+          output?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lab_works_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          created_at: string
+          facebook_url: string | null
+          followers_count: number | null
+          following_count: number | null
+          full_name: string | null
+          id: string
+          instagram_url: string | null
+          institute_enrollment: string | null
+          introduction: string | null
+          location: string | null
+          posts_count: number | null
+          social_media_id: string | null
+          twitter_url: string | null
+          updated_at: string
+          user_id: string
+          website: string | null
+          youtube_url: string | null
+        }
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          facebook_url?: string | null
+          followers_count?: number | null
+          following_count?: number | null
+          full_name?: string | null
+          id?: string
+          instagram_url?: string | null
+          institute_enrollment?: string | null
+          introduction?: string | null
+          location?: string | null
+          posts_count?: number | null
+          social_media_id?: string | null
+          twitter_url?: string | null
+          updated_at?: string
+          user_id: string
+          website?: string | null
+          youtube_url?: string | null
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          facebook_url?: string | null
+          followers_count?: number | null
+          following_count?: number | null
+          full_name?: string | null
+          id?: string
+          instagram_url?: string | null
+          institute_enrollment?: string | null
+          introduction?: string | null
+          location?: string | null
+          posts_count?: number | null
+          social_media_id?: string | null
+          twitter_url?: string | null
+          updated_at?: string
+          user_id?: string
+          website?: string | null
+          youtube_url?: string | null
+        }
+        Relationships: []
+      }
+      student_exam_sessions: {
+        Row: {
+          answers: Json | null
+          created_at: string
+          evaluation_result: Json | null
+          hosted_exam_id: string
+          id: string
+          score: number | null
+          started_at: string | null
+          status: string
+          student_email: string | null
+          student_name: string
+          student_user_id: string | null
+          submitted_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          answers?: Json | null
+          created_at?: string
+          evaluation_result?: Json | null
+          hosted_exam_id: string
+          id?: string
+          score?: number | null
+          started_at?: string | null
+          status?: string
+          student_email?: string | null
+          student_name: string
+          student_user_id?: string | null
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          answers?: Json | null
+          created_at?: string
+          evaluation_result?: Json | null
+          hosted_exam_id?: string
+          id?: string
+          score?: number | null
+          started_at?: string | null
+          status?: string
+          student_email?: string | null
+          student_name?: string
+          student_user_id?: string | null
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_exam_sessions_hosted_exam_id_fkey"
+            columns: ["hosted_exam_id"]
+            isOneToOne: false
+            referencedRelation: "hosted_exams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      theme_settings: {
+        Row: {
+          background_color: string | null
+          button_colors: Json | null
+          created_at: string
+          id: string
+          logo_color: string | null
+          template_color: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          background_color?: string | null
+          button_colors?: Json | null
+          created_at?: string
+          id?: string
+          logo_color?: string | null
+          template_color?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          background_color?: string | null
+          button_colors?: Json | null
+          created_at?: string
+          id?: string
+          logo_color?: string | null
+          template_color?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      generate_access_code: { Args: never; Returns: string }
     }
     Enums: {
       [_ in never]: never
