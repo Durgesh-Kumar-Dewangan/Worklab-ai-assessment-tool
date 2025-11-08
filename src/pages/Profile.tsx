@@ -11,6 +11,7 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
+import { EditAcademicProfileDialog } from "@/components/EditAcademicProfileDialog";
 
 interface ProfileData {
   full_name: string | null;
@@ -186,6 +187,14 @@ export default function Profile() {
                 <h3 className="font-semibold mb-1">{profile?.full_name || "User"}</h3>
                 <p className="text-xs opacity-70 mb-1">Mahasiswa Informatika</p>
                 <p className="text-xs opacity-70">{profile?.institute_enrollment || "No enrollment"}</p>
+                
+                {/* Edit Profile Button */}
+                <div className="mt-4">
+                  <EditAcademicProfileDialog 
+                    profile={profile} 
+                    onProfileUpdated={loadProfileData}
+                  />
+                </div>
               </div>
 
               {/* Menu Items */}
