@@ -7,6 +7,7 @@ import DashboardIndex from "./pages/DashboardIndex";
 import Auth from "./pages/Auth";
 import TakeExam from "./pages/TakeExam";
 import Profile from "./pages/Profile";
+import EnhancedProfile from "./components/EnhancedProfile";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -22,6 +23,7 @@ const App = () => (
           <Route path="/auth" element={<Auth />} />
           <Route path="/take-exam" element={<TakeExam />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/profile/enhanced" element={<EnhancedProfile />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
