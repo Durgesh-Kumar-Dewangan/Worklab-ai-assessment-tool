@@ -21,6 +21,7 @@ interface ProfileData {
   institute_enrollment: string | null;
   website: string | null;
   introduction: string | null;
+  social_media_id: string | null;
   created_at: string;
 }
 
@@ -141,6 +142,8 @@ export default function Profile() {
           location: editedProfile.location,
           website: editedProfile.website,
           introduction: editedProfile.introduction,
+          institute_enrollment: editedProfile.institute_enrollment,
+          social_media_id: editedProfile.social_media_id,
         } as any)
         .eq("user_id", user.id);
 
@@ -281,7 +284,7 @@ export default function Profile() {
                             id="location"
                             value={editedProfile?.location || ""}
                             onChange={(e) => setEditedProfile({ ...editedProfile!, location: e.target.value })}
-                            placeholder="Your location"
+                            placeholder="City, Country"
                           />
                         </div>
                         <div className="space-y-2">
@@ -291,6 +294,26 @@ export default function Profile() {
                             value={editedProfile?.website || ""}
                             onChange={(e) => setEditedProfile({ ...editedProfile!, website: e.target.value })}
                             placeholder="https://yourwebsite.com"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="enrollment">Enrollment ID</Label>
+                          <Input
+                            id="enrollment"
+                            value={editedProfile?.institute_enrollment || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, institute_enrollment: e.target.value })}
+                            placeholder="Your enrollment number"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="social_media">Social Media Handle</Label>
+                          <Input
+                            id="social_media"
+                            value={editedProfile?.social_media_id || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, social_media_id: e.target.value })}
+                            placeholder="@username"
                           />
                         </div>
                       </div>
@@ -310,7 +333,13 @@ export default function Profile() {
                           {displayProfile?.institute_enrollment && (
                             <div className="flex items-center gap-2">
                               <UserIcon className="h-4 w-4" />
-                              {displayProfile.institute_enrollment}
+                              ID: {displayProfile.institute_enrollment}
+                            </div>
+                          )}
+                          {displayProfile?.social_media_id && (
+                            <div className="flex items-center gap-2">
+                              <UserIcon className="h-4 w-4" />
+                              {displayProfile.social_media_id}
                             </div>
                           )}
                           {displayProfile?.website && (
@@ -383,7 +412,7 @@ export default function Profile() {
               <CardContent>
                 <ProgressCircle 
                   percentage={studyProgress} 
-                  label="Progress belajar"
+                  label="Learning Progress"
                   size={140}
                   strokeWidth={14}
                 />
@@ -400,7 +429,7 @@ export default function Profile() {
               <CardContent>
                 <ProgressCircle 
                   percentage={Math.round(averageScore)} 
-                  label="Average performance"
+                  label="Average Performance"
                   size={140}
                   strokeWidth={14}
                 />

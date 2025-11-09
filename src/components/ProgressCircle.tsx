@@ -18,10 +18,10 @@ export function ProgressCircle({
   const offset = circumference - (percentage / 100) * circumference;
 
   const getProgressLevel = (pct: number): string => {
-    if (pct >= 80) return "Sangat baik";
-    if (pct >= 60) return "Baik";
-    if (pct >= 40) return "Cukup";
-    return "Perlu Ditingkatkan";
+    if (pct >= 80) return "Excellent";
+    if (pct >= 60) return "Good";
+    if (pct >= 40) return "Fair";
+    return "Needs Improvement";
   };
 
   return (
