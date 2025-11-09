@@ -2,16 +2,16 @@ import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { 
-  User, BookOpen, GraduationCap, Clock, ArrowLeft,
-  Calendar, Users, ChevronRight, Loader2, Home, FileText,
-  Award, Settings, LogOut, Bell, FileCheck
+  ArrowLeft, Loader2, Edit, Save, X, MapPin, Link as LinkIcon,
+  BookOpen, Award, TrendingUp, User as UserIcon
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { EditAcademicProfileDialog } from "@/components/EditAcademicProfileDialog";
+import { ProgressCircle } from "@/components/ProgressCircle";
 
 interface ProfileData {
   full_name: string | null;
@@ -19,6 +19,8 @@ interface ProfileData {
   bio: string | null;
   location: string | null;
   institute_enrollment: string | null;
+  website: string | null;
+  introduction: string | null;
   created_at: string;
 }
 
@@ -43,7 +45,9 @@ export default function Profile() {
   const [labWorks, setLabWorks] = useState<LabWork[]>([]);
   const [examSessions, setExamSessions] = useState<ExamSession[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [activeMenu, setActiveMenu] = useState("Dashboard");
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [editedProfile, setEditedProfile] = useState<ProfileData | null>(null);
 
   useEffect(() => {
     loadProfileData();
@@ -66,7 +70,7 @@ export default function Profile() {
         .single();
 
       if (profileError) throw profileError;
-      setProfile(profileData);
+      setProfile(profileData as any);
 
       // Load lab works
       const { data: labWorksData, error: labWorksError } = await supabase
@@ -111,20 +115,47 @@ export default function Profile() {
     };
   };
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    navigate("/auth");
+  const handleEdit = () => {
+    setEditedProfile(profile);
+    setIsEditing(true);
   };
 
-  const menuItems = [
-    { icon: Home, label: "Dashboard", active: true },
-    { icon: BookOpen, label: "Kursus" },
-    { icon: FileText, label: "Tugas" },
-    { icon: Calendar, label: "Jadwal" },
-    { icon: Award, label: "Sertifikat" },
-    { icon: Users, label: "Pengajar" },
-    { icon: Settings, label: "Pengaturan" },
-  ];
+  const handleCancel = () => {
+    setEditedProfile(null);
+    setIsEditing(false);
+  };
+
+  const handleSave = async () => {
+    if (!editedProfile) return;
+
+    setIsSaving(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Not authenticated");
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          full_name: editedProfile.full_name,
+          bio: editedProfile.bio,
+          location: editedProfile.location,
+          website: editedProfile.website,
+          introduction: editedProfile.introduction,
+        } as any)
+        .eq("user_id", user.id);
+
+      if (error) throw error;
+
+      setProfile(editedProfile);
+      setIsEditing(false);
+      toast.success("Profile updated successfully!");
+    } catch (error: any) {
+      console.error("Error updating profile:", error);
+      toast.error("Failed to update profile");
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   if (isLoading) {
     return (
@@ -149,352 +180,298 @@ export default function Profile() {
   }
 
   const stats = calculateStats();
-  const studyProgress = Math.round((stats.totalExams / (stats.totalExams + 5)) * 100);
+  const studyProgress = Math.min(Math.round((stats.totalExams / 10) * 100), 100);
+  const averageScore = parseFloat(stats.averageScore);
+
+  const displayProfile = isEditing ? editedProfile : profile;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-100 via-orange-50 to-pink-50">
-      {/* Back Button */}
-      <div className="p-4">
-        <Button 
-          variant="ghost" 
-          onClick={() => navigate("/")}
-          className="gap-2"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to Dashboard
-        </Button>
+    <div className="min-h-screen bg-background">
+      {/* Header */}
+      <div className="border-b bg-card">
+        <div className="container mx-auto px-4 py-4 max-w-6xl">
+          <div className="flex items-center justify-between">
+            <Button 
+              variant="ghost" 
+              onClick={() => navigate("/")}
+              className="gap-2"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to Dashboard
+            </Button>
+            
+            {!isEditing ? (
+              <Button onClick={handleEdit} variant="outline" className="gap-2">
+                <Edit className="h-4 w-4" />
+                Edit Profile
+              </Button>
+            ) : (
+              <div className="flex gap-2">
+                <Button 
+                  onClick={handleCancel} 
+                  variant="outline" 
+                  disabled={isSaving}
+                  className="gap-2"
+                >
+                  <X className="h-4 w-4" />
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={handleSave} 
+                  disabled={isSaving}
+                  className="gap-2"
+                >
+                  {isSaving ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="h-4 w-4" />
+                      Save Changes
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
-      <div className="flex gap-6 p-6 max-w-[1400px] mx-auto">
-        {/* Left Sidebar */}
-        <div className="w-64 shrink-0">
-          <Card className="bg-gradient-to-br from-slate-800 to-slate-900 text-white border-0 overflow-hidden">
-            <CardContent className="p-6">
-              {/* Logo */}
-              <div className="text-center mb-8">
-                <div className="text-sm font-medium mb-1">ILS INDONESIA</div>
-                <div className="text-xs opacity-70">LEARNING SYSTEM</div>
-              </div>
-
-              {/* Profile */}
-              <div className="text-center mb-8">
-                <Avatar className="h-20 w-20 mx-auto mb-3 border-4 border-white/20">
-                  <AvatarImage src={profile?.avatar_url || undefined} />
-                  <AvatarFallback className="bg-orange-500 text-white text-xl">
-                    {profile?.full_name?.charAt(0) || "U"}
+      {/* Main Content */}
+      <div className="container mx-auto px-4 py-8 max-w-6xl">
+        <div className="grid gap-6">
+          {/* Profile Header Card */}
+          <Card>
+            <CardContent className="p-8">
+              <div className="flex items-start gap-8">
+                <Avatar className="h-32 w-32 border-4 border-primary/20">
+                  <AvatarImage src={displayProfile?.avatar_url || undefined} />
+                  <AvatarFallback className="bg-primary text-primary-foreground text-4xl">
+                    {displayProfile?.full_name?.charAt(0) || "U"}
                   </AvatarFallback>
                 </Avatar>
-                <h3 className="font-semibold mb-1">{profile?.full_name || "User"}</h3>
-                <p className="text-xs opacity-70 mb-1">Mahasiswa Informatika</p>
-                <p className="text-xs opacity-70">{profile?.institute_enrollment || "No enrollment"}</p>
                 
-                {/* Edit Profile Button */}
-                <div className="mt-4">
-                  <EditAcademicProfileDialog 
-                    profile={profile} 
-                    onProfileUpdated={loadProfileData}
-                  />
+                <div className="flex-1 space-y-4">
+                  {isEditing ? (
+                    <>
+                      <div className="space-y-2">
+                        <Label htmlFor="full_name">Full Name</Label>
+                        <Input
+                          id="full_name"
+                          value={editedProfile?.full_name || ""}
+                          onChange={(e) => setEditedProfile({ ...editedProfile!, full_name: e.target.value })}
+                          placeholder="Enter your full name"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="bio">Bio</Label>
+                        <Input
+                          id="bio"
+                          value={editedProfile?.bio || ""}
+                          onChange={(e) => setEditedProfile({ ...editedProfile!, bio: e.target.value })}
+                          placeholder="Short bio about yourself"
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="location">Location</Label>
+                          <Input
+                            id="location"
+                            value={editedProfile?.location || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, location: e.target.value })}
+                            placeholder="Your location"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="website">Website</Label>
+                          <Input
+                            id="website"
+                            value={editedProfile?.website || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, website: e.target.value })}
+                            placeholder="https://yourwebsite.com"
+                          />
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <div>
+                        <h1 className="text-3xl font-bold mb-2">{displayProfile?.full_name || "User"}</h1>
+                        <p className="text-muted-foreground mb-4">{displayProfile?.bio || "No bio yet"}</p>
+                        <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">
+                          {displayProfile?.location && (
+                            <div className="flex items-center gap-2">
+                              <MapPin className="h-4 w-4" />
+                              {displayProfile.location}
+                            </div>
+                          )}
+                          {displayProfile?.institute_enrollment && (
+                            <div className="flex items-center gap-2">
+                              <UserIcon className="h-4 w-4" />
+                              {displayProfile.institute_enrollment}
+                            </div>
+                          )}
+                          {displayProfile?.website && (
+                            <div className="flex items-center gap-2">
+                              <LinkIcon className="h-4 w-4" />
+                              <a href={displayProfile.website} target="_blank" rel="noopener noreferrer" className="hover:underline text-primary">
+                                Website
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
-
-              {/* Menu Items */}
-              <div className="space-y-1 mb-8">
-                <div className="text-xs opacity-70 mb-2 px-3">MENU UTAMA</div>
-                {menuItems.map((item) => (
-                  <button
-                    key={item.label}
-                    onClick={() => setActiveMenu(item.label)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
-                      activeMenu === item.label
-                        ? "bg-white/10 text-white"
-                        : "text-white/70 hover:bg-white/5"
-                    }`}
-                  >
-                    <item.icon className="h-4 w-4" />
-                    <span className="text-sm">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-
-              {/* Logout */}
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-white/70 hover:bg-white/5 transition-colors"
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="text-sm">Keluar</span>
-              </button>
             </CardContent>
           </Card>
-        </div>
 
-        {/* Main Content */}
-        <div className="flex-1 space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            {/* Soft Skill */}
-            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
+          {/* Stats Cards */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-slate-700">Soft Skill</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="text-xs text-slate-600">Kemampuan Adaptasi</div>
-                <div className="space-y-3">
-                  <div>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-600">Sosial</span>
-                    </div>
-                    <Progress value={75} className="h-2" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-600">Budaya</span>
-                    </div>
-                    <Progress value={60} className="h-2" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-600">Teknologi</span>
-                    </div>
-                    <Progress value={85} className="h-2" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Bidang Minat */}
-            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-slate-700">Bidang Minat</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="space-y-3">
-                  <div>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-600">Desaign</span>
-                    </div>
-                    <Progress value={70} className="h-2 bg-orange-200" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-600">Programmer</span>
-                    </div>
-                    <Progress value={90} className="h-2 bg-orange-200" />
-                  </div>
-                  <div>
-                    <div className="flex justify-between text-xs mb-1">
-                      <span className="text-slate-600">Analisis</span>
-                    </div>
-                    <Progress value={65} className="h-2 bg-orange-200" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Waktu Belajar */}
-            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-slate-700">Waktu Belajar</CardTitle>
-              </CardHeader>
-              <CardContent className="flex items-center justify-between">
-                <div>
-                  <div className="text-xs text-slate-600 mb-1">Progress belajar</div>
-                  <div className="text-2xl font-bold text-orange-600">{studyProgress}%</div>
-                  <div className="text-xs text-slate-500 mt-1">Sangat baik</div>
-                </div>
-                <div className="relative w-20 h-20">
-                  <svg className="w-20 h-20 transform -rotate-90">
-                    <circle
-                      cx="40"
-                      cy="40"
-                      r="32"
-                      stroke="#fed7aa"
-                      strokeWidth="8"
-                      fill="none"
-                    />
-                    <circle
-                      cx="40"
-                      cy="40"
-                      r="32"
-                      stroke="#fb923c"
-                      strokeWidth="8"
-                      fill="none"
-                      strokeDasharray={`${studyProgress * 2} 200`}
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <span className="text-xs font-bold text-orange-600">{studyProgress}%</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Sedang Berlangsung */}
-            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-slate-700">Sedang Berlangsung</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                {labWorks.slice(0, 2).map((work) => (
-                  <div key={work.id} className="flex items-center justify-between p-2 rounded bg-slate-50">
-                    <div className="flex-1">
-                      <div className="text-xs font-medium text-slate-700">{work.title}</div>
-                      <div className="text-xs text-slate-500">{work.language}</div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-slate-400" />
-                  </div>
-                ))}
-                {labWorks.length === 0 && (
-                  <p className="text-xs text-slate-500 text-center py-4">Tidak ada lab work</p>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Riwayat Pengajar */}
-            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-slate-700">Riwayat Pengajar</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <div className="flex items-center justify-between p-2 rounded bg-slate-50">
-                  <div className="flex-1">
-                    <div className="text-xs font-medium text-slate-700">Kursus Matematika</div>
-                    <div className="text-xs text-slate-500">Senin, 09.00 - 11.00 wib</div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-slate-400" />
-                </div>
-                <div className="flex items-center justify-between p-2 rounded bg-slate-50">
-                  <div className="flex-1">
-                    <div className="text-xs font-medium text-slate-700">Pemrograman Web</div>
-                    <div className="text-xs text-slate-500">Rabu, 13.00 - 15.00 wib</div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-slate-400" />
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Branyak Pengajar */}
-            <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-slate-700">Branyak Pengajar</CardTitle>
+                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <Award className="h-4 w-4" />
+                  Total Exams
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="grid grid-cols-4 gap-3">
-                  {[1, 2, 3, 4].map((i) => (
-                    <div key={i} className="flex flex-col items-center">
-                      <Avatar className="h-12 w-12 mb-1">
-                        <AvatarFallback className="bg-orange-200 text-orange-700 text-xs">
-                          T{i}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="text-xs text-center text-slate-600">Teacher</div>
+                <div className="text-3xl font-bold">{stats.totalExams}</div>
+                <p className="text-sm text-muted-foreground mt-1">Completed assessments</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4" />
+                  Average Score
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold">{stats.averageScore}%</div>
+                <p className="text-sm text-muted-foreground mt-1">Across all exams</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <BookOpen className="h-4 w-4" />
+                  Lab Works
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-3xl font-bold">{stats.totalLabWorks}</div>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {stats.totalLikes} total likes
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Progress Tracking */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Study Progress</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ProgressCircle 
+                  percentage={studyProgress} 
+                  label="Progress belajar"
+                  size={140}
+                  strokeWidth={14}
+                />
+                <div className="mt-4 text-sm text-muted-foreground">
+                  Based on {stats.totalExams} completed exams
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Performance Score</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ProgressCircle 
+                  percentage={Math.round(averageScore)} 
+                  label="Average performance"
+                  size={140}
+                  strokeWidth={14}
+                />
+                <div className="mt-4 text-sm text-muted-foreground">
+                  Average score across all assessments
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Academic Information */}
+          {isEditing && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Academic Information</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="introduction">Introduction & Academic Background</Label>
+                  <textarea
+                    id="introduction"
+                    value={editedProfile?.introduction || ""}
+                    onChange={(e) => setEditedProfile({ ...editedProfile!, introduction: e.target.value })}
+                    placeholder="Describe your academic background, interests, and goals..."
+                    className="w-full min-h-[120px] px-3 py-2 text-sm border rounded-md resize-y"
+                    rows={6}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {!isEditing && displayProfile?.introduction && (
+            <Card>
+              <CardHeader>
+                <CardTitle>About</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                  {displayProfile.introduction}
+                </p>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Recent Lab Works */}
+          {labWorks.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Recent Lab Works</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {labWorks.slice(0, 5).map((work) => (
+                    <div 
+                      key={work.id} 
+                      className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
+                    >
+                      <div>
+                        <div className="font-medium">{work.title}</div>
+                        <div className="text-sm text-muted-foreground">{work.language}</div>
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {work.likes_count} likes
+                      </div>
                     </div>
                   ))}
                 </div>
               </CardContent>
             </Card>
-
-            {/* Presensi Calendar */}
-            <Card className="col-span-2 bg-white/80 backdrop-blur border-0 shadow-lg">
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm font-medium text-slate-700">Presensi</CardTitle>
-                  <div className="flex gap-4 text-xs">
-                    <div className="flex items-center gap-1">
-                      <div className="w-3 h-3 rounded bg-green-500"></div>
-                      <span className="text-slate-600">Hadir</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <div className="w-3 h-3 rounded bg-orange-500"></div>
-                      <span className="text-slate-600">Izin</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <div className="w-3 h-3 rounded bg-red-500"></div>
-                      <span className="text-slate-600">Alfa</span>
-                    </div>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center text-xs text-slate-500">Calendar view coming soon</div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-
-        {/* Right Sidebar */}
-        <div className="w-72 shrink-0 space-y-4">
-          {/* Profile Info Card */}
-          <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
-            <CardContent className="p-6 text-center">
-              <Avatar className="h-20 w-20 mx-auto mb-3">
-                <AvatarImage src={profile?.avatar_url || undefined} />
-                <AvatarFallback className="bg-orange-500 text-white text-2xl">
-                  {profile?.full_name?.charAt(0) || "U"}
-                </AvatarFallback>
-              </Avatar>
-              <h3 className="font-semibold text-slate-800 mb-1">{profile?.full_name || "User"}</h3>
-              <p className="text-xs text-slate-600 mb-4">{profile?.institute_enrollment}</p>
-              
-              <div className="space-y-2 text-left">
-                <div className="flex items-start gap-2 text-xs">
-                  <Calendar className="h-4 w-4 text-orange-500 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-medium text-slate-700">01 Desember 2024</div>
-                    <div className="text-slate-500">Ujian Akhir Semester</div>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2 text-xs">
-                  <Clock className="h-4 w-4 text-orange-500 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-medium text-slate-700">Senin, 08.00 - 10.00</div>
-                    <div className="text-slate-500">Kursus Pemrograman</div>
-                  </div>
-                </div>
-                <div className="flex items-start gap-2 text-xs">
-                  <FileCheck className="h-4 w-4 text-orange-500 shrink-0 mt-0.5" />
-                  <div>
-                    <div className="font-medium text-slate-700">2 Assignment for this Day Upcoming</div>
-                    <div className="text-slate-500">Tugas yang belum selesai</div>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Trending Topics */}
-          <Card className="bg-white/80 backdrop-blur border-0 shadow-lg">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-slate-700">Trending Topics</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-slate-600 space-y-2">
-              <p className="leading-relaxed">
-                Curabitur gravida arcu ac tortor dignissim convallis aenean et tortor...
-              </p>
-              <Button variant="link" className="text-xs p-0 h-auto text-orange-600">
-                Read More
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Vital Murdi Card */}
-          <Card className="bg-gradient-to-br from-slate-800 to-slate-900 text-white border-0 shadow-xl overflow-hidden">
-            <CardContent className="p-6">
-              <div className="flex items-start gap-3 mb-3">
-                <Avatar className="h-12 w-12 border-2 border-white/20">
-                  <AvatarFallback className="bg-orange-500 text-white">VM</AvatarFallback>
-                </Avatar>
-                <div className="flex-1">
-                  <h4 className="font-semibold mb-0.5">Vital Murdi</h4>
-                  <p className="text-xs opacity-70">Pengajar Informatika</p>
-                </div>
-                <Bell className="h-4 w-4 opacity-70" />
-              </div>
-              <p className="text-xs leading-relaxed opacity-90">
-                Selamat datang di dashboard pembelajaran. Tetap semangat dalam belajar dan terus kembangkan skill Anda!
-              </p>
-            </CardContent>
-          </Card>
+          )}
         </div>
       </div>
     </div>
