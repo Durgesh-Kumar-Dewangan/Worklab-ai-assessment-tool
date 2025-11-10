@@ -4,9 +4,10 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { 
   ArrowLeft, Loader2, Edit, Save, X, MapPin, Link as LinkIcon,
-  BookOpen, Award, TrendingUp, User as UserIcon
+  BookOpen, Award, TrendingUp, User as UserIcon, Camera, Lightbulb, GraduationCap
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -22,6 +23,14 @@ interface ProfileData {
   website: string | null;
   introduction: string | null;
   social_media_id: string | null;
+  department: string | null;
+  major: string | null;
+  year_of_study: string | null;
+  student_id: string | null;
+  academic_advisor: string | null;
+  gpa: number | null;
+  expected_graduation: string | null;
+  academic_status: string | null;
   created_at: string;
 }
 
@@ -49,6 +58,10 @@ export default function Profile() {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [editedProfile, setEditedProfile] = useState<ProfileData | null>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
   useEffect(() => {
     loadProfileData();
@@ -126,6 +139,81 @@ export default function Profile() {
     setIsEditing(false);
   };
 
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploadingAvatar(true);
+    try {
+      const user = await supabase.auth.getUser();
+      if (!user.data.user) {
+        toast.error("Not authenticated");
+        return;
+      }
+
+      const fileExt = file.name.split('.').pop();
+      const fileName = `${user.data.user.id}/${Date.now()}.${fileExt}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('avatars')
+        .upload(fileName, file, { upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      const { data: { publicUrl } } = supabase.storage
+        .from('avatars')
+        .getPublicUrl(fileName);
+
+      const { error: updateError } = await supabase
+        .from("profiles")
+        .update({ avatar_url: publicUrl } as any)
+        .eq("user_id", user.data.user.id);
+
+      if (updateError) throw updateError;
+
+      setProfile(prev => prev ? { ...prev, avatar_url: publicUrl } : null);
+      toast.success("Photo updated successfully!");
+    } catch (error: any) {
+      console.error("Error uploading avatar:", error);
+      toast.error(error.message || "Failed to upload photo");
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleGetSuggestions = async () => {
+    setLoadingSuggestions(true);
+    setIsSuggestionsOpen(true);
+    
+    try {
+      const userData = {
+        averageScore: examSessions.length > 0 
+          ? examSessions.reduce((sum, session) => sum + (session.score || 0), 0) / examSessions.length
+          : 0,
+        totalExams: examSessions.length,
+        completedExams: examSessions.filter(s => s.score !== null).length,
+        labWorksCount: labWorks.length,
+        gpa: profile?.gpa,
+        major: profile?.major,
+        yearOfStudy: profile?.year_of_study
+      };
+
+      const { data, error } = await supabase.functions.invoke('profile-suggestions', {
+        body: { userData }
+      });
+
+      if (error) throw error;
+      
+      setSuggestions(data.suggestions || []);
+    } catch (error: any) {
+      console.error("Error getting suggestions:", error);
+      toast.error("Failed to get suggestions");
+      setSuggestions(["Unable to generate suggestions at this time."]);
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!editedProfile) return;
 
@@ -144,6 +232,14 @@ export default function Profile() {
           introduction: editedProfile.introduction,
           institute_enrollment: editedProfile.institute_enrollment,
           social_media_id: editedProfile.social_media_id,
+          department: editedProfile.department,
+          major: editedProfile.major,
+          year_of_study: editedProfile.year_of_study,
+          student_id: editedProfile.student_id,
+          academic_advisor: editedProfile.academic_advisor,
+          gpa: editedProfile.gpa,
+          expected_graduation: editedProfile.expected_graduation,
+          academic_status: editedProfile.academic_status,
         } as any)
         .eq("user_id", user.id);
 
@@ -203,41 +299,49 @@ export default function Profile() {
               Back to Dashboard
             </Button>
             
-            {!isEditing ? (
-              <Button onClick={handleEdit} variant="outline" className="gap-2">
-                <Edit className="h-4 w-4" />
-                Edit Profile
-              </Button>
-            ) : (
-              <div className="flex gap-2">
-                <Button 
-                  onClick={handleCancel} 
-                  variant="outline" 
-                  disabled={isSaving}
-                  className="gap-2"
-                >
-                  <X className="h-4 w-4" />
-                  Cancel
-                </Button>
-                <Button 
-                  onClick={handleSave} 
-                  disabled={isSaving}
-                  className="gap-2"
-                >
-                  {isSaving ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <Save className="h-4 w-4" />
-                      Save Changes
-                    </>
-                  )}
-                </Button>
-              </div>
-            )}
+            <div className="flex gap-2">
+              {!isEditing ? (
+                <>
+                  <Button onClick={handleEdit} variant="outline" className="gap-2">
+                    <Edit className="h-4 w-4" />
+                    Edit Profile
+                  </Button>
+                  <Button onClick={handleGetSuggestions} variant="default" className="gap-2">
+                    <Lightbulb className="h-4 w-4" />
+                    Get Suggestions
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button 
+                    onClick={handleCancel} 
+                    variant="outline" 
+                    disabled={isSaving}
+                    className="gap-2"
+                  >
+                    <X className="h-4 w-4" />
+                    Cancel
+                  </Button>
+                  <Button 
+                    onClick={handleSave} 
+                    disabled={isSaving}
+                    className="gap-2"
+                  >
+                    {isSaving ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <Save className="h-4 w-4" />
+                        Save Changes
+                      </>
+                    )}
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -249,12 +353,32 @@ export default function Profile() {
           <Card>
             <CardContent className="p-8">
               <div className="flex items-start gap-8">
-                <Avatar className="h-32 w-32 border-4 border-primary/20">
-                  <AvatarImage src={displayProfile?.avatar_url || undefined} />
-                  <AvatarFallback className="bg-primary text-primary-foreground text-4xl">
-                    {displayProfile?.full_name?.charAt(0) || "U"}
-                  </AvatarFallback>
-                </Avatar>
+                <div className="relative">
+                  <Avatar className="h-32 w-32 border-4 border-primary/20">
+                    <AvatarImage src={displayProfile?.avatar_url || undefined} />
+                    <AvatarFallback className="bg-primary text-primary-foreground text-4xl">
+                      {displayProfile?.full_name?.charAt(0) || "U"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <label 
+                    htmlFor="avatar-upload" 
+                    className="absolute bottom-0 right-0 bg-primary text-primary-foreground rounded-full p-2 cursor-pointer hover:bg-primary/90 transition-colors"
+                  >
+                    {isUploadingAvatar ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Camera className="h-4 w-4" />
+                    )}
+                  </label>
+                  <input
+                    id="avatar-upload"
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleAvatarUpload}
+                    disabled={isUploadingAvatar}
+                  />
+                </div>
                 
                 <div className="flex-1 space-y-4">
                   {isEditing ? (
@@ -317,6 +441,79 @@ export default function Profile() {
                           />
                         </div>
                       </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="student_id">Student ID</Label>
+                          <Input
+                            id="student_id"
+                            value={editedProfile?.student_id || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, student_id: e.target.value })}
+                            placeholder="Your student ID"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="major">Major</Label>
+                          <Input
+                            id="major"
+                            value={editedProfile?.major || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, major: e.target.value })}
+                            placeholder="Your major"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="department">Department</Label>
+                          <Input
+                            id="department"
+                            value={editedProfile?.department || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, department: e.target.value })}
+                            placeholder="Your department"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="year">Year of Study</Label>
+                          <Input
+                            id="year"
+                            value={editedProfile?.year_of_study || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, year_of_study: e.target.value })}
+                            placeholder="e.g., 3rd Year"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="gpa">GPA</Label>
+                          <Input
+                            id="gpa"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            max="4"
+                            value={editedProfile?.gpa || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, gpa: parseFloat(e.target.value) || null })}
+                            placeholder="e.g., 3.75"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="graduation">Expected Graduation</Label>
+                          <Input
+                            id="graduation"
+                            value={editedProfile?.expected_graduation || ""}
+                            onChange={(e) => setEditedProfile({ ...editedProfile!, expected_graduation: e.target.value })}
+                            placeholder="e.g., May 2025"
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="advisor">Academic Advisor</Label>
+                        <Input
+                          id="advisor"
+                          value={editedProfile?.academic_advisor || ""}
+                          onChange={(e) => setEditedProfile({ ...editedProfile!, academic_advisor: e.target.value })}
+                          placeholder="Advisor's name"
+                        />
+                      </div>
                     </>
                   ) : (
                     <>
@@ -342,6 +539,19 @@ export default function Profile() {
                               {displayProfile.social_media_id}
                             </div>
                           )}
+                          {displayProfile?.major && (
+                            <div className="flex items-center gap-2">
+                              <GraduationCap className="h-4 w-4" />
+                              {displayProfile.major}
+                              {displayProfile.department && ` - ${displayProfile.department}`}
+                            </div>
+                          )}
+                          {displayProfile?.gpa && (
+                            <div className="flex items-center gap-2">
+                              <GraduationCap className="h-4 w-4" />
+                              GPA: {displayProfile.gpa.toFixed(2)}
+                            </div>
+                          )}
                           {displayProfile?.website && (
                             <div className="flex items-center gap-2">
                               <LinkIcon className="h-4 w-4" />
@@ -359,66 +569,66 @@ export default function Profile() {
             </CardContent>
           </Card>
 
-          {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Stats Grid */}
+          <div className="grid md:grid-cols-4 gap-4">
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <Award className="h-4 w-4" />
-                  Total Exams
-                </CardTitle>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Exams</CardTitle>
+                <BookOpen className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">{stats.totalExams}</div>
-                <p className="text-sm text-muted-foreground mt-1">Completed assessments</p>
+                <div className="text-2xl font-bold">{stats.totalExams}</div>
+                <p className="text-xs text-muted-foreground">Completed exams</p>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4" />
-                  Average Score
-                </CardTitle>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Average Score</CardTitle>
+                <Award className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">{stats.averageScore}%</div>
-                <p className="text-sm text-muted-foreground mt-1">Across all exams</p>
+                <div className="text-2xl font-bold">{stats.averageScore}%</div>
+                <p className="text-xs text-muted-foreground">Overall performance</p>
               </CardContent>
             </Card>
 
             <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <BookOpen className="h-4 w-4" />
-                  Lab Works
-                </CardTitle>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Lab Works</CardTitle>
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold">{stats.totalLabWorks}</div>
-                <p className="text-sm text-muted-foreground mt-1">
-                  {stats.totalLikes} total likes
-                </p>
+                <div className="text-2xl font-bold">{stats.totalLabWorks}</div>
+                <p className="text-xs text-muted-foreground">Created projects</p>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Likes</CardTitle>
+                <Award className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">{stats.totalLikes}</div>
+                <p className="text-xs text-muted-foreground">On lab works</p>
               </CardContent>
             </Card>
           </div>
 
-          {/* Progress Tracking */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Progress Circles */}
+          <div className="grid md:grid-cols-2 gap-6">
             <Card>
               <CardHeader>
-                <CardTitle>Study Progress</CardTitle>
+                <CardTitle>Learning Progress</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex justify-center">
                 <ProgressCircle 
                   percentage={studyProgress} 
                   label="Learning Progress"
-                  size={140}
-                  strokeWidth={14}
+                  size={200}
+                  strokeWidth={16}
                 />
-                <div className="mt-4 text-sm text-muted-foreground">
-                  Based on {stats.totalExams} completed exams
-                </div>
               </CardContent>
             </Card>
 
@@ -426,83 +636,79 @@ export default function Profile() {
               <CardHeader>
                 <CardTitle>Performance Score</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="flex justify-center">
                 <ProgressCircle 
                   percentage={Math.round(averageScore)} 
                   label="Average Performance"
-                  size={140}
-                  strokeWidth={14}
+                  size={200}
+                  strokeWidth={16}
                 />
-                <div className="mt-4 text-sm text-muted-foreground">
-                  Average score across all assessments
-                </div>
               </CardContent>
             </Card>
           </div>
 
-          {/* Academic Information */}
-          {isEditing && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Academic Information</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="introduction">Introduction & Academic Background</Label>
-                  <textarea
-                    id="introduction"
-                    value={editedProfile?.introduction || ""}
-                    onChange={(e) => setEditedProfile({ ...editedProfile!, introduction: e.target.value })}
-                    placeholder="Describe your academic background, interests, and goals..."
-                    className="w-full min-h-[120px] px-3 py-2 text-sm border rounded-md resize-y"
-                    rows={6}
-                  />
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {!isEditing && displayProfile?.introduction && (
-            <Card>
-              <CardHeader>
-                <CardTitle>About</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-sm text-muted-foreground whitespace-pre-wrap">
-                  {displayProfile.introduction}
-                </p>
-              </CardContent>
-            </Card>
-          )}
-
           {/* Recent Lab Works */}
-          {labWorks.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Recent Lab Works</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {labWorks.slice(0, 5).map((work) => (
-                    <div 
-                      key={work.id} 
-                      className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
-                    >
-                      <div>
-                        <div className="font-medium">{work.title}</div>
-                        <div className="text-sm text-muted-foreground">{work.language}</div>
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        {work.likes_count} likes
-                      </div>
-                    </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>Recent Lab Works</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {labWorks.length === 0 ? (
+                <p className="text-center text-muted-foreground py-8">
+                  No lab works yet. Create your first project!
+                </p>
+              ) : (
+                <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {labWorks.slice(0, 6).map((work) => (
+                    <Card key={work.id} className="border-muted">
+                      <CardContent className="pt-6">
+                        <h3 className="font-semibold mb-2">{work.title}</h3>
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-muted-foreground">{work.language}</span>
+                          <span className="flex items-center gap-1">
+                            ❤️ {work.likes_count}
+                          </span>
+                        </div>
+                      </CardContent>
+                    </Card>
                   ))}
                 </div>
-              </CardContent>
-            </Card>
-          )}
+              )}
+            </CardContent>
+          </Card>
         </div>
       </div>
+
+      {/* Suggestions Dialog */}
+      <Dialog open={isSuggestionsOpen} onOpenChange={setIsSuggestionsOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Lightbulb className="h-5 w-5" />
+              Performance Improvement Suggestions
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 mt-4">
+            {loadingSuggestions ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : suggestions.length > 0 ? (
+              suggestions.map((suggestion, index) => (
+                <Card key={index}>
+                  <CardContent className="pt-6">
+                    <p className="text-sm">{suggestion}</p>
+                  </CardContent>
+                </Card>
+              ))
+            ) : (
+              <p className="text-center text-muted-foreground py-8">
+                No suggestions available at this time.
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
