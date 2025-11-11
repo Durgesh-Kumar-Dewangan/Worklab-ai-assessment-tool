@@ -49,6 +49,12 @@ interface ExamSession {
   submitted_at: string | null;
 }
 
+interface Suggestion {
+  title: string;
+  description: string;
+  priority: "low" | "medium" | "high";
+}
+
 export default function Profile() {
   const navigate = useNavigate();
   const [profile, setProfile] = useState<ProfileData | null>(null);
@@ -60,7 +66,7 @@ export default function Profile() {
   const [editedProfile, setEditedProfile] = useState<ProfileData | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isSuggestionsOpen, setIsSuggestionsOpen] = useState(false);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
   useEffect(() => {
@@ -208,7 +214,11 @@ export default function Profile() {
     } catch (error: any) {
       console.error("Error getting suggestions:", error);
       toast.error("Failed to get suggestions");
-      setSuggestions(["Unable to generate suggestions at this time."]);
+      setSuggestions([{
+        title: "Unable to generate suggestions",
+        description: "Please try again later or check your connection.",
+        priority: "low"
+      }]);
     } finally {
       setLoadingSuggestions(false);
     }
@@ -697,7 +707,19 @@ export default function Profile() {
               suggestions.map((suggestion, index) => (
                 <Card key={index}>
                   <CardContent className="pt-6">
-                    <p className="text-sm">{suggestion}</p>
+                    <div className="flex items-start gap-3">
+                      <div className={`px-2 py-1 rounded text-xs font-medium ${
+                        suggestion.priority === 'high' ? 'bg-destructive/10 text-destructive' :
+                        suggestion.priority === 'medium' ? 'bg-primary/10 text-primary' :
+                        'bg-muted text-muted-foreground'
+                      }`}>
+                        {suggestion.priority}
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="font-semibold mb-1">{suggestion.title}</h3>
+                        <p className="text-sm text-muted-foreground">{suggestion.description}</p>
+                      </div>
+                    </div>
                   </CardContent>
                 </Card>
               ))
