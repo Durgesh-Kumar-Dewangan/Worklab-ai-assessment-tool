@@ -12,6 +12,7 @@ import { Code, Play, Share2, User, Calendar, Heart, MessageSquare, Loader2 } fro
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { StudyScheduleCalendar } from "@/components/StudyScheduleCalendar";
 
 interface LabWork {
   id: string;
@@ -159,9 +160,10 @@ export default function LabWork() {
       </div>
 
       <Tabs defaultValue="compiler" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-2 max-w-md">
+        <TabsList className="grid w-full grid-cols-3 max-w-2xl">
           <TabsTrigger value="compiler">Code Compiler</TabsTrigger>
           <TabsTrigger value="community">Community Work</TabsTrigger>
+          <TabsTrigger value="schedule">Study Schedule</TabsTrigger>
         </TabsList>
 
         <TabsContent value="compiler" className="space-y-4">
@@ -344,6 +346,10 @@ export default function LabWork() {
               ))}
             </div>
           )}
+        </TabsContent>
+
+        <TabsContent value="schedule">
+          <StudyScheduleCalendar />
         </TabsContent>
       </Tabs>
     </div>

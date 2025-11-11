@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Brain, FileText, TrendingUp, Settings, LayoutDashboard, User, Globe, Code, Calendar } from "lucide-react";
+import { Brain, FileText, TrendingUp, Settings, LayoutDashboard, User, Globe, Code } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import { Button } from "./ui/button";
 import { useNavigate } from "react-router-dom";
@@ -28,7 +28,6 @@ export function DashboardLayout({
     { id: "assessments", label: "Assessments", icon: FileText },
     { id: "hosted", label: "Hosted Exams", icon: Globe },
     { id: "lab-work", label: "Lab Work", icon: Code },
-    { id: "schedule", label: "Study Schedule", icon: Calendar },
     { id: "progress", label: "Progress", icon: TrendingUp },
     { id: "settings", label: "Settings", icon: Settings },
   ];
