@@ -11,11 +11,12 @@ import { HostedExamsList } from "@/components/HostedExamsList";
 import LabWork from "@/pages/LabWork";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BookOpen, Brain, TrendingUp, Play, Globe } from "lucide-react";
+import { BookOpen, Brain, TrendingUp, Play, Globe, Calendar as CalendarIconImport } from "lucide-react";
+import { StudyScheduleCalendar } from "@/components/StudyScheduleCalendar";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
-type AppView = "dashboard" | "assessments" | "progress" | "settings" | "exam" | "profile" | "hosted" | "lab-work";
+type AppView = "dashboard" | "assessments" | "progress" | "settings" | "exam" | "profile" | "hosted" | "lab-work" | "schedule";
 
 interface AssessmentData {
   subject?: string;
@@ -131,6 +132,8 @@ const DashboardIndex = () => {
         return "Hosted Exams";
       case "lab-work":
         return "Lab Work";
+      case "schedule":
+        return "Study Schedule";
       default:
         return "Dashboard";
     }
@@ -148,6 +151,8 @@ const DashboardIndex = () => {
         return "Manage online exams with real-time monitoring";
       case "lab-work":
         return "Share your code and collaborate with the community";
+      case "schedule":
+        return "Upload class schedule and plan study sessions";
       default:
         return "";
     }
@@ -279,6 +284,9 @@ const DashboardIndex = () => {
 
       {/* Lab Work View */}
       {currentView === "lab-work" && <LabWork />}
+
+      {/* Schedule View */}
+      {currentView === "schedule" && <StudyScheduleCalendar />}
 
       {currentView === "exam" && isExamActive && assessmentData && (
         <ExamInterface

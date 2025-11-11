@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      class_schedules: {
+        Row: {
+          analyzed: boolean | null
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          schedule_data: Json | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          analyzed?: boolean | null
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          schedule_data?: Json | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analyzed?: boolean | null
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          schedule_data?: Json | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       hosted_exams: {
         Row: {
           access_code: string
@@ -251,6 +284,51 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      study_sessions: {
+        Row: {
+          color: string | null
+          course_name: string | null
+          created_at: string
+          description: string | null
+          end_time: string
+          id: string
+          location: string | null
+          session_type: string
+          start_time: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          color?: string | null
+          course_name?: string | null
+          created_at?: string
+          description?: string | null
+          end_time: string
+          id?: string
+          location?: string | null
+          session_type?: string
+          start_time: string
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          color?: string | null
+          course_name?: string | null
+          created_at?: string
+          description?: string | null
+          end_time?: string
+          id?: string
+          location?: string | null
+          session_type?: string
+          start_time?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       theme_settings: {
         Row: {
