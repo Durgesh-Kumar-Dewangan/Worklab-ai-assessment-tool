@@ -12,16 +12,20 @@ serve(async (req) => {
   }
 
   try {
-    const { fileContent, fileName, fileType, subject, numQuestions, difficulty, provider = "gemini", timeLimit = 45 } = await req.json();
+    const { fileContent, fileName, fileType, subject, numQuestions, difficulty, provider: requestedProvider = "gemini", timeLimit = 45 } = await req.json();
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
+    
+    // Default to gemini if openai key is not properly configured (placeholder or missing)
+    const isOpenAIKeyValid = OPENAI_API_KEY && !OPENAI_API_KEY.includes("PLACEHOLDER");
+    const provider = (requestedProvider === "openai" && !isOpenAIKeyValid) ? "gemini" : requestedProvider;
     
     if (provider === "gemini" && !LOVABLE_API_KEY) {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
     
-    if (provider === "openai" && !OPENAI_API_KEY) {
-      throw new Error("OPENAI_API_KEY is not configured");
+    if (provider === "openai" && !isOpenAIKeyValid) {
+      throw new Error("OPENAI_API_KEY is not configured or is a placeholder");
     }
 
     console.log("Analyzing syllabus:", fileName, "Provider:", provider, "Questions:", numQuestions, "Difficulty:", difficulty);
