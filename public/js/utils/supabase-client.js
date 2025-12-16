@@ -1,6 +1,6 @@
 // Supabase Client Configuration
-const SUPABASE_URL = 'https://mumrslkcdzlilzzpjulg.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im11bXJzbGtjZHpsaWx6enBqdWxnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjI1MTgzMDgsImV4cCI6MjA3ODA5NDMwOH0.UkpxgMkO9uVZc1cK89G4PjD7yrBcYsjJBboU04oetTw';
+const SUPABASE_URL = 'https://hrhmwltksqqlhtxrthyw.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhyaG13bHRrc3FxbGh0eHJ0aHl3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjMxMzQ5NTAsImV4cCI6MjA3ODcxMDk1MH0.rCIrRjvXZQOGRJzwmCrvGMRBQeMWrheT4fXy4VxYBok';
 
 // Initialize Supabase client
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
