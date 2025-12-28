@@ -11,9 +11,10 @@ import { HostedExamsList } from "@/components/HostedExamsList";
 import LabWork from "@/pages/LabWork";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BookOpen, Brain, TrendingUp, Play, Globe } from "lucide-react";
+import { BookOpen, Brain, TrendingUp, Play, FileDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import jsPDF from "jspdf";
 
 type AppView = "dashboard" | "assessments" | "progress" | "settings" | "exam" | "profile" | "hosted" | "lab-work";
 
@@ -111,6 +112,73 @@ const DashboardIndex = () => {
 
   const handleViewChange = (view: string) => {
     setCurrentView(view as AppView);
+  };
+
+  const handleExportPDF = () => {
+    if (!assessmentData?.questions || assessmentData.questions.length === 0) {
+      toast.error("No questions to export");
+      return;
+    }
+
+    const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const margin = 20;
+    const maxWidth = pageWidth - margin * 2;
+    let yPosition = 20;
+
+    // Title
+    doc.setFontSize(18);
+    doc.setFont("helvetica", "bold");
+    doc.text(assessmentData.subject || "Assessment Questions & Answers", pageWidth / 2, yPosition, { align: "center" });
+    yPosition += 10;
+
+    // Subtitle
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "normal");
+    doc.text(`Total Questions: ${assessmentData.questions.length} | Total Marks: ${assessmentData.totalMarks || 0}`, pageWidth / 2, yPosition, { align: "center" });
+    yPosition += 15;
+
+    doc.setFontSize(11);
+
+    assessmentData.questions.forEach((q: any, index: number) => {
+      // Check if we need a new page
+      if (yPosition > 260) {
+        doc.addPage();
+        yPosition = 20;
+      }
+
+      // Question
+      doc.setFont("helvetica", "bold");
+      const questionText = `Q${index + 1}. ${q.question || q.text || "Question"} [${q.marks || 0} marks]`;
+      const questionLines = doc.splitTextToSize(questionText, maxWidth);
+      doc.text(questionLines, margin, yPosition);
+      yPosition += questionLines.length * 6 + 4;
+
+      // Answer
+      if (q.answer || q.solution || q.expectedAnswer) {
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(0, 100, 0);
+        const answerText = `Answer: ${q.answer || q.solution || q.expectedAnswer}`;
+        const answerLines = doc.splitTextToSize(answerText, maxWidth);
+        
+        // Check if answer fits on current page
+        if (yPosition + answerLines.length * 6 > 280) {
+          doc.addPage();
+          yPosition = 20;
+        }
+        
+        doc.text(answerLines, margin, yPosition);
+        yPosition += answerLines.length * 6 + 10;
+        doc.setTextColor(0, 0, 0);
+      } else {
+        yPosition += 6;
+      }
+    });
+
+    // Save the PDF
+    const fileName = `${(assessmentData.subject || "assessment").replace(/\s+/g, "_")}_QA.pdf`;
+    doc.save(fileName);
+    toast.success("PDF exported successfully!");
   };
 
   const getPageTitle = () => {
@@ -218,10 +286,19 @@ const DashboardIndex = () => {
                       Estimated time: {assessmentData.estimatedTime || assessmentData.timeLimit || 45} minutes
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-2">
                     <Button onClick={handleStartExam} size="lg" className="bg-gradient-primary">
                       <Play className="mr-2 h-5 w-5" />
                       Start Assessment
+                    </Button>
+                    <Button
+                      onClick={handleExportPDF}
+                      size="icon"
+                      variant="outline"
+                      className="h-10 w-10 rounded-full"
+                      title="Export as PDF"
+                    >
+                      <FileDown className="h-5 w-5" />
                     </Button>
                     <HostExamDialog 
                       assessmentData={assessmentData}
