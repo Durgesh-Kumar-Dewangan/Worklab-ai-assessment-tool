@@ -19,10 +19,10 @@ type AppView = "dashboard" | "assessments" | "progress" | "settings" | "exam" | 
 
 interface AssessmentData {
   subject?: string;
-  topics: string[];
-  questions: any[];
-  totalMarks: number;
-  estimatedTime: number;
+  topics?: string[];
+  questions?: any[];
+  totalMarks?: number;
+  estimatedTime?: number;
   timeLimit?: number;
   provider?: "gemini" | "openai";
 }
@@ -180,10 +180,10 @@ const DashboardIndex = () => {
                 <div>
                   <h3 className="font-semibold mb-1">Topics Covered</h3>
                   <div className="text-2xl font-bold text-primary">
-                    {assessmentData?.topics.length || 0}
+                    {assessmentData?.topics?.length || 0}
                   </div>
                   <p className="text-sm text-muted-foreground mt-1">
-                    {assessmentData ? "Ready for assessment" : "Upload syllabus to begin"}
+                    {assessmentData?.questions?.length ? "Ready for assessment" : "Upload syllabus to begin"}
                   </p>
                 </div>
               </div>
@@ -197,7 +197,7 @@ const DashboardIndex = () => {
                 <div>
                   <h3 className="font-semibold mb-1">AI-Generated Questions</h3>
                   <div className="text-2xl font-bold text-secondary">
-                    {assessmentData?.questions.length || 0}
+                    {assessmentData?.questions?.length || 0}
                   </div>
                   <p className="text-sm text-muted-foreground mt-1">
                     Total marks: {assessmentData?.totalMarks || 0}
@@ -206,16 +206,16 @@ const DashboardIndex = () => {
               </div>
             </Card>
 
-            {assessmentData && (
+            {assessmentData && assessmentData.questions && assessmentData.questions.length > 0 && (
               <Card className="p-6 shadow-medium md:col-span-2 bg-gradient-to-br from-primary/5 to-accent/5">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-xl font-bold mb-2">Assessment Ready!</h3>
                     <p className="text-muted-foreground mb-1">
-                      {assessmentData.questions.length} questions • {assessmentData.totalMarks} marks
+                      {assessmentData.questions.length} questions • {assessmentData.totalMarks || 0} marks
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Estimated time: {assessmentData.estimatedTime} minutes
+                      Estimated time: {assessmentData.estimatedTime || assessmentData.timeLimit || 45} minutes
                     </p>
                   </div>
                   <div className="flex gap-2">
