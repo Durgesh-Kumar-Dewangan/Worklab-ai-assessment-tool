@@ -12,7 +12,20 @@ serve(async (req) => {
   }
 
   try {
-    const { fileContent, fileName, fileType, subject, numQuestions, difficulty, provider: requestedProvider = "gemini", timeLimit = 45 } = await req.json();
+    const { 
+      fileContent, 
+      fileName, 
+      fileType, 
+      subject, 
+      numQuestions, 
+      difficulty, 
+      provider: requestedProvider = "gemini", 
+      timeLimit = 45,
+      mode = "analyze", // "analyze" | "extract-topics" | "generate-with-weightage"
+      topicsWithWeightage = [],
+      totalMarks = 100,
+    } = await req.json();
+    
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
     const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY");
     
@@ -28,17 +41,78 @@ serve(async (req) => {
       throw new Error("OPENAI_API_KEY is not configured or is a placeholder");
     }
 
-    console.log("Analyzing syllabus:", fileName, "Provider:", provider, "Questions:", numQuestions, "Difficulty:", difficulty);
+    console.log("Syllabus function - Mode:", mode, "Provider:", provider, "Subject:", subject);
 
     // For PDFs and Word docs, we'll need to handle base64 content
     let syllabusText = fileContent;
-    if (fileType.includes("pdf") || fileType.includes("word")) {
-      // In production, you'd parse the file here
-      // For now, we'll ask the user to use TXT files or handle this on the client
+    if (fileType && (fileType.includes("pdf") || fileType.includes("word"))) {
       syllabusText = "Please note: For best results, convert your syllabus to plain text format.";
     }
 
-    const prompt = `You are an expert educator and assessment creator. Analyze the following ${subject} syllabus and generate ${numQuestions} high-quality questions covering all major topics.
+    let prompt = "";
+    
+    if (mode === "extract-topics") {
+      // Extract topics from syllabus
+      prompt = `Analyze this syllabus content for the subject "${subject}" and extract all the main topics/units/chapters.
+
+Syllabus content:
+${syllabusText}
+
+Return a JSON object with the following structure:
+{
+  "topics": [
+    { "id": "1", "name": "Topic Name 1" },
+    { "id": "2", "name": "Topic Name 2" }
+  ],
+  "subject": "${subject}"
+}
+
+Extract between 3-15 main topics. Be concise with topic names. Only return the JSON, no additional text.`;
+
+    } else if (mode === "generate-with-weightage") {
+      // Generate questions based on topic weightages
+      const topicDetails = topicsWithWeightage.map((t: any) => 
+        `- ${t.name}: ${t.questionsCount} questions, ${t.marks} marks (${t.weightage}% weightage)`
+      ).join("\n");
+      
+      const totalQuestionCount = topicsWithWeightage.reduce((sum: number, t: any) => sum + t.questionsCount, 0);
+
+      prompt = `Generate an exam paper for "${subject}" with the following topic distribution:
+
+${topicDetails}
+
+Total: ${totalQuestionCount} questions, ${totalMarks} marks
+Difficulty: ${difficulty}
+
+For each question, provide:
+1. The question text
+2. The topic it belongs to
+3. Marks allocated
+4. A complete, detailed answer
+
+Return a JSON object with this structure:
+{
+  "title": "${subject} Examination",
+  "subject": "${subject}",
+  "totalMarks": ${totalMarks},
+  "timeLimit": ${timeLimit},
+  "questions": [
+    {
+      "id": "q1",
+      "topic": "Topic Name",
+      "question": "Question text here",
+      "marks": 5,
+      "difficulty": "${difficulty}",
+      "answer": "Complete detailed answer here with explanation"
+    }
+  ]
+}
+
+Generate exactly the number of questions specified for each topic. Make questions appropriate for the allocated marks. Provide comprehensive answers. Only return the JSON, no additional text.`;
+
+    } else {
+      // Original analyze mode - generate questions without detailed weightage
+      prompt = `You are an expert educator and assessment creator. Analyze the following ${subject} syllabus and generate ${numQuestions} high-quality questions covering all major topics.
 
 Subject: ${subject}
 Syllabus Content:
@@ -66,6 +140,7 @@ IMPORTANT: Return ONLY a valid JSON object in this exact format with no addition
   "totalMarks": 100,
   "estimatedTime": 60
 }`;
+    }
 
     let response;
     
@@ -118,7 +193,7 @@ IMPORTANT: Return ONLY a valid JSON object in this exact format with no addition
     const data = await response.json();
     const content = data.choices[0].message.content;
     
-    console.log("AI Response:", content);
+    console.log("AI Response length:", content.length);
 
     // Parse the JSON response
     let parsedData;
@@ -126,7 +201,7 @@ IMPORTANT: Return ONLY a valid JSON object in this exact format with no addition
       // Try to extract JSON from markdown code blocks if present
       const jsonMatch = content.match(/```json\n([\s\S]*?)\n```/) || content.match(/```\n([\s\S]*?)\n```/);
       const jsonString = jsonMatch ? jsonMatch[1] : content;
-      parsedData = JSON.parse(jsonString);
+      parsedData = JSON.parse(jsonString.trim());
     } catch (parseError) {
       console.error("JSON parse error:", parseError, "Content:", content);
       throw new Error("Failed to parse AI response as JSON");
@@ -137,6 +212,7 @@ IMPORTANT: Return ONLY a valid JSON object in this exact format with no addition
       ...parsedData,
       timeLimit,
       provider,
+      mode,
     };
 
     return new Response(JSON.stringify(responseData), {
