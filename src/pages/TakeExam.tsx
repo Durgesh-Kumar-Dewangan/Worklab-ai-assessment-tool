@@ -26,7 +26,7 @@ export default function TakeExam() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout;
+    let interval: ReturnType<typeof setInterval>;
     
     if (exam && session && session.status === 'in_progress') {
       const startTime = new Date(exam.scheduled_start);
